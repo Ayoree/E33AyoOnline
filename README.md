@@ -6,7 +6,7 @@ This unofficial fan mod is not affiliated with or endorsed by Sandfall Interacti
 
 ## Install
 
-1. Download the [compiled mod package](https://github.com/Ayoree/E33AyoOnline/releases).
+1. Download the [Latest Release](https://github.com/Ayoree/E33AyoOnline/releases/tag/latest).
 2. In your Steam library, right-click the game and choose **Manage > Browse local files**.
 3. Open `Sandfall\Binaries\Win64`.
 4. Copy `version.dll` and the entire `E33AyoOnline` folder next to `SandFall-Win64-Shipping.exe`.
