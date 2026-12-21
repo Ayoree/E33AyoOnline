@@ -1,0 +1,44 @@
+# E33AyoOnline settings.
+# Installed with the mod as Expedition 33\Sandfall\Binaries\Win64\E33AyoOnline\Config.toml: change what you need there.
+# Anything missing or invalid uses the value shown here.
+
+[log]
+# How much detail goes into the log: "trace", "debug", "info", "warn" or "error".
+# "trace" follows every step of a battle: large logs, for finding problems.
+level = "info"
+
+# Show the log in a separate console window.
+console = false
+
+# How many old log files to keep.
+keep_files = 20
+
+[crash]
+# How many crash reports to keep.
+keep_files = 10
+
+[ui]
+# The menu's key, size and language are chosen in the menu itself: Co-op window, "Settings".
+
+# Turn the mod's menu on or off.
+enabled = true
+
+# Menu font. Keep the path in single quotes. Empty = a plain built-in font without Cyrillic.
+font_path = 'C:\Windows\Fonts\segoeui.ttf'
+
+# Open the menu as soon as the game starts.
+open_on_start = false
+
+# Show extra windows for mod developers. Not needed to play.
+dev_windows = false
+
+[net]
+# The port you host on is chosen in the menu itself: Co-op window, "Host by IP".
+
+# Most players in one game, you included. 2 to 6.
+max_players = 3
+
+# When you host, look up your internet address (at api.ipify.org, or checkip.amazonaws.com
+# if that fails) so the Co-op window can show the address your friend joins with.
+# false = never look it up; the window shows only your home-network addresses.
+look_up_public_ip = true

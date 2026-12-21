@@ -1,0 +1,77 @@
+{
+	"version": 6,
+	"configurePresets": [
+		{
+			"name": "clang",
+			"displayName": "clang-cl x64",
+			"generator": "Ninja Multi-Config",
+			"binaryDir": "${sourceDir}/build/${presetName}",
+			"architecture": {
+				"value": "x64",
+				"strategy": "external"
+			},
+			"cacheVariables": {
+				"CMAKE_CONFIGURATION_TYPES": "Debug;Release",
+				"CMAKE_C_COMPILER": "clang-cl",
+				"CMAKE_CXX_COMPILER": "clang-cl"
+			},
+			"condition": {
+				"type": "equals",
+				"lhs": "${hostSystemName}",
+				"rhs": "Windows"
+			},
+			"vendor": {
+				"microsoft.com/VisualStudioSettings/CMake/1.0": {
+					"intelliSenseMode": "windows-clang-x64"
+				}
+			}
+		}
+	],
+	"buildPresets": [
+		{
+			"name": "debug",
+			"configurePreset": "clang",
+			"configuration": "Debug"
+		},
+		{
+			"name": "release",
+			"configurePreset": "clang",
+			"configuration": "Release"
+		}
+	],
+	"testPresets": [
+		{
+			"name": "test-base",
+			"hidden": true,
+			"configurePreset": "clang",
+			"output": {
+				"outputOnFailure": true
+			},
+			"execution": {
+				"noTestsAction": "error"
+			}
+		},
+		{
+			"name": "test-debug",
+			"inherits": "test-base",
+			"configuration": "Debug"
+		},
+		{
+			"name": "test-release",
+			"inherits": "test-base",
+			"configuration": "Release"
+		}
+	],
+	"workflowPresets": [
+		{
+			"name": "check",
+			"steps": [
+				{ "type": "configure", "name": "clang" },
+				{ "type": "build", "name": "debug" },
+				{ "type": "build", "name": "release" },
+				{ "type": "test", "name": "test-debug" },
+				{ "type": "test", "name": "test-release" }
+			]
+		}
+	]
+}

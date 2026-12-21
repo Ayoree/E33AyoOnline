@@ -1,0 +1,54 @@
+BasedOnStyle: WebKit
+Language: Cpp
+Standard: Latest
+ColumnLimit: 120
+UseTab: ForContinuationAndIndentation
+TabWidth: 4
+IndentWidth: 4
+ContinuationIndentWidth: 4
+LineEnding: CRLF
+
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterExternBlock: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterStruct: true
+  AfterUnion: true
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeLambdaBody: true
+  IndentBraces: false
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+  SplitEmptyNamespace: false
+
+AlignAfterOpenBracket: DontAlign
+AlignOperands: Align
+AllowShortFunctionsOnASingleLine: None
+AllowShortLambdasOnASingleLine: Empty
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: Never
+BinPackArguments: true
+BinPackParameters: BinPack
+BreakConstructorInitializers: BeforeColon
+ConstructorInitializerIndentWidth: 4
+IndentCaseLabels: true
+IndentCaseBlocks: false
+IndentExternBlock: NoIndent
+NamespaceIndentation: None
+FixNamespaceComments: true
+InsertBraces: true
+SpaceInEmptyBraces: Never
+SpaceAfterTemplateKeyword: false
+SpaceBeforeCpp11BracedList: false
+
+SortIncludes:
+  Enabled: true
+  IgnoreCase: false
+IncludeBlocks: Preserve

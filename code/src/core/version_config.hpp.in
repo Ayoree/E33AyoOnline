@@ -1,0 +1,12 @@
+#pragma once
+
+#include <cstdint>
+
+namespace e33::core::detail
+{
+
+inline constexpr std::uint16_t version_major = @PROJECT_VERSION_MAJOR@;
+inline constexpr std::uint16_t version_minor = @PROJECT_VERSION_MINOR@;
+inline constexpr std::uint16_t version_patch = @PROJECT_VERSION_PATCH@;
+
+} // namespace e33::core::detail

@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+    inputs:
+      package:
+        type: boolean
+        default: false
+      keep_symbols:
+        type: boolean
+        default: true
+    outputs:
+      tag:
+        value: ${{ jobs.check.outputs.tag }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Windows x64 / Debug and Release
+    runs-on: windows-2025
+    timeout-minutes: 45
+    outputs:
+      tag: ${{ steps.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/e33-downloads
+          key: windows-x64-${{ hashFiles('.github/scripts/check.ps1') }}
+
+      - name: Cache CMake dependency downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # FetchContent rechecks URL_HASH before extracting each cached download.
+          path: code/build/clang/_deps/*-tmp
+          key: windows-x64-fetchcontent-${{ hashFiles('code/cmake/Dependencies.cmake') }}
+          restore-keys: windows-x64-fetchcontent-
+
+      - name: Set up sccache
+        uses: Mozilla-Actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+        with:
+          version: v0.22.0
+
+      - name: Build, test and verify the release package
+        id: build
+        shell: pwsh
+        env:
+          SCCACHE_GHA_ENABLED: 'true'
+          CMAKE_C_COMPILER_LAUNCHER: sccache
+          CMAKE_CXX_COMPILER_LAUNCHER: sccache
+        run: ./.github/scripts/check.ps1
+
+      - name: Upload tested game files
+        if: inputs.package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-files
+          path: code/build/clang/Release/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+      - name: Retain symbols separately for crash analysis
+        if: inputs.package && inputs.keep_symbols
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: E33AyoOnline-${{ steps.build.outputs.tag }}-symbols
+          path: code/build/clang/symbols/Release/*.pdb
+          if-no-files-found: error
+          overwrite: true
