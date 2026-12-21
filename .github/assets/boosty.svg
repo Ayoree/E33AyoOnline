@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="title description">
+  <title id="title">Support Ayoree on Boosty</title>
+  <desc id="description">For those who play together. Two travelers look across a sunlit sea toward a distant city.</desc>
+  <defs>
+    <clipPath id="card"><rect width="960" height="300" rx="16"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#122038"/>
+      <stop offset=".32" stop-color="#465275"/>
+      <stop offset=".55" stop-color="#bd7981"/>
+      <stop offset=".73" stop-color="#ffc38b"/>
+      <stop offset="1" stop-color="#453851"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fff5bf"/>
+      <stop offset=".37" stop-color="#ffbf7d" stop-opacity=".85"/>
+      <stop offset=".75" stop-color="#f76749" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ec694d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#ffbf97" stop-opacity=".86"/>
+      <stop offset="1" stop-color="#ffaf86" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ffefc0"/>
+      <stop offset=".56" stop-color="#ffd495"/>
+      <stop offset="1" stop-color="#ff9067"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#dd9180"/>
+      <stop offset=".36" stop-color="#7c617b"/>
+      <stop offset="1" stop-color="#19223d"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#0b101e"/>
+      <stop offset=".38" stop-color="#0f1526"/>
+      <stop offset=".44" stop-color="#101829" stop-opacity=".97"/>
+      <stop offset=".59" stop-color="#131a32" stop-opacity=".4"/>
+      <stop offset=".73" stop-color="#141a32" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="button" x2="1" y2=".6">
+      <stop stop-color="#ff9d59"/>
+      <stop offset="1" stop-color="#ff7347"/>
+    </linearGradient>
+    <path id="star" d="M0-11 1.6-2 8 0 1.6 1.8 0 11-1.6 1.8-8 0-1.6-2Z" fill="#ffe2a6"/>
+    <path id="bird" d="M-9-3Q-3-3 0 0 3-4 11-5 4-2 0 3-3-1-9-3Z" fill="#35283f"/>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <path fill="url(#sky)" d="M0 0H960V300H0Z"/>
+    <ellipse cx="728" cy="158" rx="312" ry="243" fill="url(#glow)"/>
+    <circle cx="727" cy="141" r="87" fill="url(#sun)"/>
+    <g fill="none" stroke="#ffe0a2">
+      <circle cx="727" cy="141" r="96" opacity=".8"/>
+      <circle cx="727" cy="141" r="124" opacity=".4"/>
+      <path d="M580 121A148 148 0 0 1 852 62M553 163A175 175 0 0 1 667-23" opacity=".45"/>
+      <path d="M727 11V54M686 55l-5-12M768 55l5-12" opacity=".75"/>
+    </g>
+    <use xlink:href="#star" transform="translate(727 32) scale(1.05)"/>
+    <use xlink:href="#star" transform="translate(645 48) scale(.5)"/>
+    <use xlink:href="#star" transform="translate(817 56) scale(.65)"/>
+    <use xlink:href="#star" transform="translate(529 81) scale(.7)"/>
+    <path fill="#ffe5ab" d="m494 48 70-18-62 18-14 3Zm302 37 84-26-74 25-18 4Z" opacity=".65"/>
+    <g fill="#ffdeb4" opacity=".63">
+      <path d="m471 117 74-8 18 2 44-5 37 2 46-1-74 6-39-1Z"/>
+      <path d="m747 123 48-6 28 1 24-7 54-3-12 8 29 2-103 3-15-1Z"/>
+      <path d="m577 151 69-4 22-4 31 1 46-1-58 5-28 1Z"/>
+    </g>
+
+    <path fill="#a45860" d="m409 146 41 6 46-26 35 25 41 4 22-11 52 24 30-7 16 6 33-10 15 9 44-28 7 4 48-19 35 6 62-22 24 5v110H409Z"/>
+    <path fill="#754760" d="m393 151 45-12 32 19 29-8 23 14 33 4 25 17 42-9 12 3 35-1 24 12 37 3 22-10 17-11 24-4 16-14 1 6 76-24 74 16v65H393Z"/>
+    <path fill="#453954" d="m484 171 34-1 18 9 14-4 10 5 8-2 47 7 32 9 24 2 39 15H484Zm230 40 56-23 27-4 64-29 55 18v41Z"/>
+
+    <g fill="#302b46">
+      <path d="m579 183 12-29 5-18 1 16 15-46 6-6 2-17 26-38-11 40-3 29-7 19 2 16-10 30-8 15Z"/>
+      <path d="m614 110 8-24 19-30-13 30-4 17-10 26Z" fill="#815369"/>
+      <path d="m634 86-2 28-8 17 4-20Z" fill="#e79571"/>
+      <path d="m566 95 9-17-1 17-6 10Zm19 20 4-12 2 6-5 13Zm55 14 6-15-1 12-4 9Zm-36-44 4-9 2 4-5 10Z"/>
+      <path d="M541 198v-21h7v-14l3-10 3 10v12h4v-5h7v-8h3l3-18 3 18h4v7h6v15h35v-11h4v-7l4-16 3 16v8h7v-6h5v15h6v-8h3l4-20 3 20h3v7h7v7h4v-4h5v10l10 3v9h-146Z"/>
+      <path d="M676 193h28v-6h4v-11l3-8 3 8v11h3v6h31v13h-4v-2a7 7 0 0 0-14 0v3h-4v-3a7 7 0 0 0-14 0v4h-4v-4a7 7 0 0 0-14 0v3h-4v-3a7 7 0 0 0-14 0Z"/>
+    </g>
+    <g fill="#ffc28c">
+      <path d="M625 172h2v5h-2Zm8 9h2v5h-2Zm20-1h2v5h-2Zm5 6h2v3h-2Zm12 6h2v3h-2Zm40-12h2v6h-2Zm-141-13h2v6h-2Z"/>
+      <path d="m619 126-8 29-8 8 6-13Z"/>
+    </g>
+    <use xlink:href="#bird" transform="translate(690 113) rotate(-13) scale(.9)"/>
+    <use xlink:href="#bird" transform="translate(716 103) rotate(12) scale(.59)"/>
+    <use xlink:href="#bird" transform="translate(705 125) rotate(-4) scale(.45)"/>
+
+    <path fill="url(#sea)" d="M439 206H960V300H439Z"/>
+    <path fill="#ffcb91" d="M607 207h180l-68 3Zm77 6h65l-16 2h-56Zm13 5h75l-54 2Zm-33 6h80l-36 3Zm25 6h77l-36 3Zm-47 8 102-1-36 3Zm60 6h54l-14 2Zm-29 8 69-1-26 3Zm6 12 70-3-19 3Z"/>
+    <path fill="#f3ab8a" opacity=".8" d="M542 216h86l-47 2Zm78 11 57 1-42 2Zm-74 14 91-1-65 4Zm48 7h65l-36 2Zm-10 16 56 1-20 2Zm67-46h31l-19 1Z"/>
+    <path d="m421 114 60 32 18 1 30 33 20 3 21 18 21 5 7 6 18 1 11 4H410Zm419 51 24-6 17-21 25-2 54-46v123H761l41-15Z" fill="#292942"/>
+    <path d="m347 168 95-11 54 28 4 7 19 7 27 23 15 2 15 11 33 4 7 5-65 3 29 5 22 20 44 14 15 14H347Z" fill="#171d33"/>
+    <path fill="url(#shade)" d="M0 0H960V300H0Z"/>
+    <ellipse cx="800" cy="198" rx="92" ry="58" fill="url(#haze)"/>
+    <g fill="#101426">
+      <path d="m629 300 20-12 36-8 9-9 24-5 7-14-12-10 26-11 20-2 17-8 24 2 11-4 36-1 35-20 27-9 51-71v182Z"/>
+      <path d="M804 227q27-30 52-28l8-10 15-1 29-34 7-39 18-21 27-17v159Z"/>
+      <path d="M960 0h-47l11 12-29 17-15 33 11-3-7 12 16-9 5-12 12 1-3 15 16-15-6 28-14 3-10 40 14-17-5 35 51 9Z"/>
+      <path d="M765 174q-2-3-2-7l-4-1 3-6q0-9 8-8 8 0 7 11l-2 6 4 5 6 3 4 24-4 3-1-11-3-3 4 17-4 1 4 14 2 3h-8l-7-21-5 21 3 4-10 1 2-6 2-20-10 7 6-37Z"/>
+      <path d="M764 171q-8 3-16 13t-31 13q18 5 24 0l-11 10 15-6-4 10q8-2 14-11l-5 14q10-2 16-14l9-27Z"/>
+      <path d="m793 222 5-6 4-19-4 2-8 9q8-14 7-22l6-12 5-2-2-4-3-1 2-4q-1-8 7-8 8 1 7 10l5 8-7-3 1 6 6 4 4 16 6 9-10-4-3-9-1 11-3 1 4 13 4 4h-9l-7-20-6 17 2 6Z"/>
+      <path d="m828 196 17 39-21-38Z"/>
+    </g>
+    <path d="M777 174c-18-11-21 8-40-3-12-7-17-5-26-4 17-7 24 4 36 4 10 0 17-9 30 3Z" fill="#ff804c"/>
+    <path d="M758 180q-3 10-19 14l-13 3q17-6 19-9Z" fill="#62394b"/>
+    <path d="m764 159 3-5 5-2-6 1Zm34 30 6-13 3-3-6 3Zm12-33-4 3-1 5 3-5Z" fill="#ffe1a3"/>
+    <path d="m713 242 26-11 20-2 17-8 24 2 11-4-13 6-24-1-15 8-16 2-14 5 11 1Zm123-22 33-15 12-8-16 6Zm-117 46 7-12 7-2Z" fill="#e58a60"/>
+    <path d="m734 243 25-8 20-7-23 12 6 17-14-10-32 31 16-25Zm41-11 24-3 20-6-24 11-13 17 2-13Zm28 15 35-22-21 18-7 23Zm40-23 28-16-9 11-9 1Z" fill="#29233a"/>
+    <path d="M930 60q-12 33-25 43M921 70l-27 21m66 36q-46 17-71 65m35-40-8 30m-16-15-13 34m-3 1q-5-22 10-47m-37 60q19-7 24-49m-38 49-6-19m-86 35-8-15m3 13-9-6" fill="none" stroke="#101426" stroke-width="2"/>
+    <g fill="#131729">
+      <path d="M826 220q18-11 15-42l4 14 9-5-10 17 21-26-10 24 4 14Zm-85 13-9-11 11 6-2-11 9 10 4-15v18Z"/>
+      <path d="m950 126-35 33 4-24-20 33-6-30-5 31-20-24 8 36-28-15 15 26-19 9 18 2-30 17 88-6Z"/>
+    </g>
+    <g fill="#ec824d">
+      <path d="m700 265 13-6-3 4Zm-69 6 11-5-3 4Zm222-31 15-7-3 4Zm-5-62 7-7 3 1-4 5Zm25-47q4 6 14 1l-5 5Zm-8-39 10-5-4 5Zm-66-25 8-6-2 5Zm-263 95 11-4-5 5Zm-107 69 14-4-6 5Zm46-28 3-5 7-1Zm-56-112 12-3-4 3Z"/>
+      <path d="m873 232 11-8 5-1-3 4Zm-10 37 15-8 5 2-5 5Zm59-92-9 14-6 1 4-8Zm-15 26 9-2-4 4Zm-136 56 10-3-5 5Zm-82-202 6-9 2 5Zm-88 162 9-2-4 3Z"/>
+    </g>
+    <g fill="#ffda98">
+      <circle cx="383" cy="197" r="1.5"/><circle cx="509" cy="216" r="1.8"/>
+      <circle cx="905" cy="251" r="1.6"/><circle cx="751" cy="263" r="1.2"/>
+      <circle cx="461" cy="113" r="1.2"/><circle cx="410" cy="30" r=".9"/>
+      <circle cx="794" cy="31" r="1"/><circle cx="583" cy="47" r="1.4"/>
+      <circle cx="735" cy="68" r="1.1"/><circle cx="485" cy="84" r="1.1"/>
+      <circle cx="550" cy="183" r="1"/><circle cx="394" cy="150" r=".9"/>
+    </g>
+    <use xlink:href="#star" transform="translate(462 44) scale(.5)"/>
+    <use xlink:href="#star" transform="translate(486 176) scale(.75)"/>
+    <use xlink:href="#star" transform="translate(535 248) scale(.52)"/>
+    <use xlink:href="#star" transform="translate(878 153) scale(.67)"/>
+    <use xlink:href="#star" transform="translate(817 247) scale(.5)"/>
+
+    <g fill="none" stroke="#edc588" stroke-width="1">
+      <path opacity=".6" d="M32 13h896l19 19v236l-19 19H32l-19-19V32Z"/>
+      <path d="M13 57q0-44 44-44M13 243q0 44 44 44M947 57q0-44-44-44M947 243q0 44-44 44"/>
+      <path d="m22 22 17 17m882 222 17 17M22 278l17-17M921 39l17-17"/>
+    </g>
+    <g fill="#ffdc9b">
+      <path d="m21 21 9 5 5 9-9-5Zm918 0-9 5-5 9 9-5ZM21 279l9-5 5-9-9 5Zm918 0-9-5-5-9 9 5Z"/>
+    </g>
+
+    <g font-family="Arial, Helvetica, sans-serif">
+      <text x="66" y="58" fill="#ebc592" font-size="15" font-weight="bold" letter-spacing="5">AYOREE</text>
+      <path d="M169 53h64m14 0h24" stroke="#c79b6a" opacity=".8"/>
+      <use xlink:href="#star" transform="translate(240 53) scale(.61)"/>
+      <rect x="64" y="203" width="300" height="54" rx="9" fill="url(#button)"/>
+      <path d="M97 241c-3-4-12-9-12-16a6.6 6.6 0 0 1 12-3 6.6 6.6 0 0 1 12 3c0 7-9 12-12 16Z" fill="#201725"/>
+      <text x="217" y="237" text-anchor="middle" fill="#201725" font-size="20" font-weight="bold">Support on Boosty</text>
+      <path d="m327 237 13-14m-12 0h12v12" fill="none" stroke="#201725" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g font-family="Georgia, 'Times New Roman', serif">
+      <text x="62" y="116" fill="#fff5df" font-size="51">For those who</text>
+      <text x="62" y="171" fill="#ffdb9a" font-size="58" font-style="italic">play together.</text>
+    </g>
+  </g>
+</svg>

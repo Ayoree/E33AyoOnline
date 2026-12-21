@@ -6,7 +6,7 @@ This unofficial fan mod is not affiliated with or endorsed by Sandfall Interacti
 
 ## Install
 
-1. Download the [Latest Release](https://github.com/Ayoree/E33AyoOnline/releases/tag/latest).
+1. Download the [Latest Release](https://github.com/Ayoree/E33AyoOnline/releases).
 2. In your Steam library, right-click the game and choose **Manage > Browse local files**.
 3. Open `Sandfall\Binaries\Win64`.
 4. Copy `version.dll` and the entire `E33AyoOnline` folder next to `SandFall-Win64-Shipping.exe`.
@@ -56,3 +56,15 @@ The tests run without the game.
 - For bug reports, include steps to reproduce, expected and actual behavior, and whether you were hosting or joining.
 - Keep pull requests focused. Format changed C++ files with clang-format 22 and add tests under `code/tests/`.
 - Run the full check before submitting. Include the results and any in-game checks you performed.
+
+## Support development
+
+<p align="center">
+  <a href="https://boosty.to/ayoree">
+    <img src=".github/assets/boosty.svg" width="100%" alt="For those who play together. Support Ayoree on Boosty.">
+  </a>
+</p>
+
+<p align="center">
+  E33AyoOnline is free. If you’d like to help me keep improving it, visit <a href="https://boosty.to/ayoree"><strong>boosty.to/ayoree</strong></a>.
+</p>
