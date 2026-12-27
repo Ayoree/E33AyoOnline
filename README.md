@@ -11,6 +11,17 @@ This unofficial fan mod is not affiliated with or endorsed by Sandfall Interacti
 3. Open `Sandfall\Binaries\Win64`.
 4. Extract the archive next to `SandFall-Win64-Shipping.exe`.
 
+### Linux / SteamOS (Proton)
+
+1. Follow the installation steps above.
+2. In Steam, open the game's **Properties > General > Launch Options** and set:
+
+```sh
+WINEDLLOVERRIDES="version=n,b" %command%
+```
+
+3. Use **Proton Experimental** (or another recent Proton build) under **Properties > Compatibility**.
+
 ## Play together
 
 ### Steam
@@ -26,6 +37,8 @@ This unofficial fan mod is not affiliated with or endorsed by Sandfall Interacti
 1. The host presses `/` to open **Co-op**, selects **Host by IP**, and sends you the displayed IP address and port.
 2. Press `/`, enter the host's address as `IP:port`, and select **Join by IP**.
 3. The host presses `/` key to open the mod menu and distribute characters between players.
+
+> **Note:** The default mod menu key is the physical key to the left of right `Shift` (`/` on US layouts, `.` on Turkish Q layouts). You can rebind it in the Co-op window under **Settings**.
 
 ## Uninstall
 
