@@ -197,6 +197,13 @@ std::expected<void, std::string> install(const Settings& settings)
 		return std::unexpected(std::format("cannot start the dump thread: error {}", failure));
 	}
 
+	// The installing thread needs enough stack to signal the dump thread after an overflow.
+	ULONG stack_bytes = 64 * 1024;
+	if (!SetThreadStackGuarantee(&stack_bytes))
+	{
+		log::warn("crash: cannot reserve stack for the exception filter: error {}", GetLastError());
+	}
+
 	g_state.store(s);
 	s->previous_filter = SetUnhandledExceptionFilter(unhandled_filter);
 	return {};

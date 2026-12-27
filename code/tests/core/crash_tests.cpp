@@ -2,6 +2,7 @@
 
 #include "temp_dir.hpp"
 
+#include <catch2/catch_message.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -132,19 +133,21 @@ void check_crash(std::wstring_view mode, DWORD expected_code, std::string_view e
 {
 	TempDir dir;
 	const RunResult result = run_helper(mode, dir.path());
+	const auto logs = files_with_extension(dir.path(), ".log");
+	const auto dumps = files_with_extension(dir.path() / "crashes", ".dmp");
+	const std::string log = logs.size() == 1 ? read_file(logs[0]) : std::string{};
+	INFO(std::format("Helper exit code 0x{:08X}, {} dumps, {} logs", result.exit_code, dumps.size(), logs.size()));
+	INFO("Crash log:\n" << log);
 
 	REQUIRE_FALSE(result.timed_out);
 	CHECK(result.exit_code == expected_code);
 
-	const auto dumps = files_with_extension(dir.path() / "crashes", ".dmp");
 	REQUIRE(dumps.size() == 1);
 	CHECK(exception_code_in(dumps[0]) == expected_code);
 
-	const auto logs = files_with_extension(dir.path(), ".log");
 	REQUIRE(logs.size() == 1);
 	CHECK(dumps[0].stem() == logs[0].stem());
 
-	const std::string log = read_file(logs[0]);
 	CHECK_THAT(log, ContainsSubstring(std::format("crash: 0x{:08X} ({})", expected_code, expected_name)));
 	CHECK_THAT(log, ContainsSubstring("e33_crash_helper.exe+0x"));
 	CHECK_THAT(log, ContainsSubstring("crash: dump written to"));
@@ -165,6 +168,21 @@ TEST_CASE("An access violation in another thread leaves a dump and a log record"
 TEST_CASE("A stack overflow still leaves a dump", "[core][crash]")
 {
 	check_crash(L"stack_overflow", EXCEPTION_STACK_OVERFLOW, "stack overflow");
+}
+
+TEST_CASE("Installing the crash handler reserves stack space for the exception filter", "[core][crash]")
+{
+	TempDir dir;
+	REQUIRE(e33::core::crash::install({
+		.directory = dir.path() / "crashes",
+		.stem = "E33AyoOnline-test",
+		.dbghelp = L"dbghelp.dll",
+	}));
+	ULONG bytes = 0;
+	const BOOL queried = SetThreadStackGuarantee(&bytes);
+	e33::core::crash::uninstall();
+	REQUIRE(queried);
+	CHECK(bytes >= 64 * 1024);
 }
 
 TEST_CASE("An uninstalled handler leaves no dump and no trace", "[core][crash]")
