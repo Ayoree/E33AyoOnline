@@ -1,7 +1,7 @@
 # 4.1 is the first CMake that knows the C++26 flag for clang-cl
 cmake_minimum_required(VERSION 4.1)
 
-project(Expedition33AyoOnline VERSION 0.1.0 LANGUAGES C CXX)
+project(Expedition33AyoOnline VERSION 0.1.1 LANGUAGES C CXX)
 
 foreach(lang C CXX)
 	if(NOT CMAKE_${lang}_COMPILER_ID STREQUAL "Clang" OR NOT CMAKE_${lang}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")

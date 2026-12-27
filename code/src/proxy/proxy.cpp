@@ -9,6 +9,14 @@
 #include <cstring>
 #include <cwchar>
 
+#ifdef E33_PROXY_TEST
+HMODULE load_version_library(LPCWSTR path);
+#define E33_EXPORT(name)
+#else
+#define load_version_library LoadLibraryW
+#define E33_EXPORT(name) __pragma(comment(linker, "/export:" #name "=e33_forward_" #name))
+#endif
+
 namespace
 {
 
@@ -39,9 +47,7 @@ void report(const wchar_t* what, DWORD error)
 	OutputDebugStringW(message);
 }
 
-// Loads the real system version.dll on first forwarded call (outside DllMain's loader lock).
-// Using GetSystemDirectoryW keeps the path independent of where Windows is installed and avoids
-// GLOBALROOT PE export forwarders that Wine/Proton cannot resolve.
+// Wine and Proton cannot resolve GLOBALROOT forwarders. Retry failed loads on the next call.
 BOOL CALLBACK load_system_version(PINIT_ONCE, PVOID, PVOID*)
 {
 	wchar_t path[MAX_PATH];
@@ -49,24 +55,24 @@ BOOL CALLBACK load_system_version(PINIT_ONCE, PVOID, PVOID*)
 	if (length == 0 || length >= ARRAYSIZE(path))
 	{
 		report(L"cannot find the system directory", GetLastError());
-		return TRUE;
+		return FALSE;
 	}
 	if (FAILED(StringCchCatW(path, ARRAYSIZE(path), L"\\version.dll")))
 	{
 		report(L"system version.dll path is too long", 0);
-		return TRUE;
+		return FALSE;
 	}
-	HMODULE module = LoadLibraryW(path);
+	HMODULE module = load_version_library(path);
 	if (module == nullptr)
 	{
 		report(path, GetLastError());
-		return TRUE;
+		return FALSE;
 	}
 	if (module == g_self)
 	{
 		FreeLibrary(module);
 		report(L"system version.dll resolved back to the proxy", 0);
-		return TRUE;
+		return FALSE;
 	}
 	g_system_version = module;
 	return TRUE;
@@ -77,14 +83,14 @@ template<typename Fn> Fn resolve_export(std::atomic<FARPROC>& cache, const char*
 	FARPROC target = cache.load(std::memory_order_acquire);
 	if (target == nullptr)
 	{
-		InitOnceExecuteOnce(&g_system_version_once, &load_system_version, nullptr, nullptr);
-		if (g_system_version != nullptr)
+		if (!InitOnceExecuteOnce(&g_system_version_once, &load_system_version, nullptr, nullptr))
 		{
-			target = GetProcAddress(g_system_version, name);
-			if (target != nullptr)
-			{
-				cache.store(target, std::memory_order_release);
-			}
+			return nullptr;
+		}
+		target = GetProcAddress(g_system_version, name);
+		if (target != nullptr)
+		{
+			cache.store(target, std::memory_order_release);
 		}
 	}
 	return reinterpret_cast<Fn>(target);
@@ -182,8 +188,6 @@ bool patch_entry()
 }
 
 } // namespace
-
-#define E33_EXPORT(name) __pragma(comment(linker, "/export:" #name "=e33_forward_" #name))
 
 extern "C"
 {
@@ -344,7 +348,7 @@ DWORD WINAPI e33_forward_VerInstallFileA(DWORD flags, LPCSTR src_file_name, LPCS
 		return fn(flags, src_file_name, dest_file_name, src_dir, dest_dir, cur_dir, tmp_file, tmp_file_len);
 	}
 	SetLastError(ERROR_PROC_NOT_FOUND);
-	return 0;
+	return VIF_CANNOTREADSRC;
 }
 
 E33_EXPORT(VerInstallFileW)
@@ -358,7 +362,7 @@ DWORD WINAPI e33_forward_VerInstallFileW(DWORD flags, LPCWSTR src_file_name, LPC
 		return fn(flags, src_file_name, dest_file_name, src_dir, dest_dir, cur_dir, tmp_file, tmp_file_len);
 	}
 	SetLastError(ERROR_PROC_NOT_FOUND);
-	return 0;
+	return VIF_CANNOTREADSRC;
 }
 
 E33_EXPORT(VerLanguageNameA)

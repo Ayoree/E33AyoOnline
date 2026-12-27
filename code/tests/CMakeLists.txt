@@ -144,7 +144,8 @@ set_target_properties(e33_fake_game e33_fake_mod PROPERTIES
 	C_EXTENSIONS ON
 	CXX_EXTENSIONS ON)
 
-e33_module_tests(proxy NO_LINK SOURCES proxy/proxy_tests.cpp)
+e33_module_tests(proxy NO_LINK SOURCES proxy/proxy_tests.cpp ../src/proxy/proxy.cpp)
+target_compile_definitions(e33_proxy_tests PRIVATE E33_PROXY_TEST)
 # The real mod runs in a stand-in game; its parts that need no game (the name journal's file, the build check's
 # reference and report, the bug report's files and summary, Player.toml, Config.toml's keys) are compiled straight in.
 e33_module_tests(mod NO_LINK

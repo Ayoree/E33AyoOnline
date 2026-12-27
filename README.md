@@ -4,22 +4,17 @@ Play *Clair Obscur: Expedition 33* together. Friends can explore and control the
 
 This unofficial fan mod is not affiliated with or endorsed by Sandfall Interactive or Kepler Interactive.
 
-## Install
+## Install on Windows
 
 1. Download the [Latest Release](https://github.com/Ayoree/E33AyoOnline/releases).
 2. In your Steam library, right-click the game and choose **Manage > Browse local files**.
 3. Open `Sandfall\Binaries\Win64`.
 4. Extract the archive next to `SandFall-Win64-Shipping.exe`.
 
-### Linux / SteamOS (Proton)
+### Install on Linux / SteamOS (Proton)
 
-1. Follow the installation steps above.
-2. In Steam, open the game's **Properties > General > Launch Options** and set:
-
-```sh
-WINEDLLOVERRIDES="version=n,b" %command%
-```
-
+1. Follow the installation steps from Windows.
+2. In Steam, open the game's **Properties > General > Launch Options** and set: `WINEDLLOVERRIDES="version=n,b" %command%`
 3. Use **Proton Experimental** (or another recent Proton build) under **Properties > Compatibility**.
 
 ## Play together
@@ -38,7 +33,7 @@ WINEDLLOVERRIDES="version=n,b" %command%
 2. Press `/`, enter the host's address as `IP:port`, and select **Join by IP**.
 3. The host presses `/` key to open the mod menu and distribute characters between players.
 
-> **Note:** The default mod menu key is the physical key to the left of right `Shift` (`/` on US layouts, `.` on Turkish Q layouts). You can rebind it in the Co-op window under **Settings**.
+> **Note:** The default mod menu key is the key to the left of right `Shift` (`/` on US layouts, `.` on Turkish Q layouts).
 
 ## Uninstall
 

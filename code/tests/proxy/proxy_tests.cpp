@@ -15,10 +15,16 @@
 
 using e33::tests::TempDir;
 
+extern "C" decltype(VerInstallFileA) e33_forward_VerInstallFileA;
+extern "C" decltype(VerInstallFileW) e33_forward_VerInstallFileW;
+extern "C" decltype(GetFileVersionInfoSizeW) e33_forward_GetFileVersionInfoSizeW;
+
 namespace
 {
 
 namespace fs = std::filesystem;
+
+int load_attempts = 0;
 
 struct Run
 {
@@ -65,6 +71,40 @@ Run run_fake_game(const fs::path& directory, const wchar_t* exe_name, bool with_
 }
 
 } // namespace
+
+HMODULE load_version_library(LPCWSTR path)
+{
+	if (++load_attempts <= 2)
+	{
+		SetLastError(ERROR_MOD_NOT_FOUND);
+		return nullptr;
+	}
+	return LoadLibraryW(path);
+}
+
+TEST_CASE("The proxy reports failed installs and retries loading the system DLL", "[proxy]")
+{
+	char temporary[MAX_PATH]{};
+	wchar_t wide_temporary[MAX_PATH]{};
+	UINT length = MAX_PATH;
+	const DWORD ansi = e33_forward_VerInstallFileA(0, "missing", "target", ".", ".", ".", temporary, &length);
+	const DWORD ansi_error = GetLastError();
+	length = MAX_PATH;
+	const DWORD wide = e33_forward_VerInstallFileW(0, L"missing", L"target", L".", L".", L".", wide_temporary, &length);
+	const DWORD wide_error = GetLastError();
+	CHECK(ansi == VIF_CANNOTREADSRC);
+	CHECK(wide == VIF_CANNOTREADSRC);
+	CHECK(ansi_error == ERROR_PROC_NOT_FOUND);
+	CHECK(wide_error == ERROR_PROC_NOT_FOUND);
+
+	wchar_t system_directory[MAX_PATH];
+	REQUIRE(GetSystemDirectoryW(system_directory, MAX_PATH) > 0);
+	const auto kernel32 = fs::path(system_directory) / L"kernel32.dll";
+	DWORD handle = 0;
+	CHECK(e33_forward_GetFileVersionInfoSizeW(kernel32.c_str(), &handle) > 0);
+	CHECK(e33_forward_GetFileVersionInfoSizeW(kernel32.c_str(), &handle) > 0);
+	CHECK(load_attempts == 3);
+}
 
 TEST_CASE("The proxy forwards version.dll calls and loads the mod before main", "[proxy]")
 {
