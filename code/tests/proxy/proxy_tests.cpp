@@ -6,6 +6,8 @@
 
 #include <windows.h>
 
+#include <array>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -73,6 +75,7 @@ TEST_CASE("The proxy forwards version.dll calls and loads the mod before main", 
 	CHECK(run.report.at("proxy_loaded") == "1");
 	CHECK(run.report.at("system_version_loaded") == "1");
 	CHECK(run.report.at("version_call_works") == "1");
+	CHECK(run.report.at("version_query_works") == "1");
 	CHECK(run.report.at("marker_at_main") == "1");
 	CHECK(run.report.at("mod_loaded") == "1");
 }
@@ -109,6 +112,7 @@ TEST_CASE("In any other process the proxy only forwards", "[proxy]")
 	CHECK(run.report.at("proxy_loaded") == "1");
 	CHECK(run.report.at("system_version_loaded") == "1");
 	CHECK(run.report.at("version_call_works") == "1");
+	CHECK(run.report.at("version_query_works") == "1");
 	CHECK(run.report.at("marker_at_main") == "0");
 	CHECK(run.report.at("mod_loaded") == "0");
 }
@@ -120,4 +124,60 @@ TEST_CASE("The game exe name is matched without regard to case", "[proxy]")
 
 	REQUIRE(run.exit_code == 0);
 	CHECK(run.report.at("marker_at_main") == "1");
+}
+
+TEST_CASE("The proxy exports all version.dll functions without PE forwarders", "[proxy]")
+{
+	constexpr std::array expected{
+		"GetFileVersionInfoA",
+		"GetFileVersionInfoByHandle",
+		"GetFileVersionInfoExA",
+		"GetFileVersionInfoExW",
+		"GetFileVersionInfoSizeA",
+		"GetFileVersionInfoSizeExA",
+		"GetFileVersionInfoSizeExW",
+		"GetFileVersionInfoSizeW",
+		"GetFileVersionInfoW",
+		"VerFindFileA",
+		"VerFindFileW",
+		"VerInstallFileA",
+		"VerInstallFileW",
+		"VerLanguageNameA",
+		"VerLanguageNameW",
+		"VerQueryValueA",
+		"VerQueryValueW",
+	};
+
+	const HMODULE module = LoadLibraryExW(e33::tests::proxy_path, nullptr, DONT_RESOLVE_DLL_REFERENCES);
+	REQUIRE(module != nullptr);
+
+	const auto* base = reinterpret_cast<const std::uint8_t*>(module);
+	const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+	const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+	const IMAGE_DATA_DIRECTORY export_dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+	REQUIRE(export_dir.VirtualAddress != 0);
+	REQUIRE(export_dir.Size != 0);
+
+	const auto* exports = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(base + export_dir.VirtualAddress);
+	const auto* functions = reinterpret_cast<const DWORD*>(base + exports->AddressOfFunctions);
+	const auto* names = reinterpret_cast<const DWORD*>(base + exports->AddressOfNames);
+	const auto* ordinals = reinterpret_cast<const WORD*>(base + exports->AddressOfNameOrdinals);
+
+	std::map<std::string, DWORD> by_name;
+	for (DWORD i = 0; i < exports->NumberOfNames; ++i)
+	{
+		const char* name = reinterpret_cast<const char*>(base + names[i]);
+		by_name[name] = functions[ordinals[i]];
+	}
+
+	CHECK(by_name.size() == expected.size());
+	for (const char* name : expected)
+	{
+		REQUIRE(by_name.contains(name));
+		const DWORD rva = by_name.at(name);
+		const bool is_forwarder = rva >= export_dir.VirtualAddress && rva < export_dir.VirtualAddress + export_dir.Size;
+		CHECK_FALSE(is_forwarder);
+	}
+
+	FreeLibrary(module);
 }

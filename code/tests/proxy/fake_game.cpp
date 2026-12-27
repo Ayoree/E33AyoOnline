@@ -4,6 +4,7 @@
 
 #include <psapi.h>
 
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -36,10 +37,22 @@ int main()
 	GetSystemDirectoryW(system_directory, MAX_PATH);
 	const std::filesystem::path system_version = std::filesystem::path(system_directory) / L"version.dll";
 
-	// A real call through the imports of this executable
+	// Real calls through the imports of this executable
+	const std::filesystem::path kernel32 = std::filesystem::path(system_directory) / L"kernel32.dll";
 	DWORD ignored = 0;
-	const DWORD version_size
-		= GetFileVersionInfoSizeW((std::filesystem::path(system_directory) / L"kernel32.dll").c_str(), &ignored);
+	const DWORD version_size = GetFileVersionInfoSizeW(kernel32.c_str(), &ignored);
+	bool version_query_works = false;
+	if (version_size > 0)
+	{
+		std::vector<std::byte> version_data(version_size);
+		VS_FIXEDFILEINFO* fixed_info = nullptr;
+		UINT fixed_len = 0;
+		version_query_works
+			= GetFileVersionInfoW(kernel32.c_str(), 0, version_size, version_data.data()) != FALSE
+			  && VerQueryValueW(version_data.data(), L"\\", reinterpret_cast<LPVOID*>(&fixed_info), &fixed_len) != FALSE
+			  && fixed_info != nullptr && fixed_len >= sizeof(VS_FIXEDFILEINFO)
+			  && fixed_info->dwSignature == VS_FFI_SIGNATURE;
+	}
 
 	bool system_version_loaded = false;
 	std::vector<HMODULE> modules(1024);
@@ -58,6 +71,7 @@ int main()
 	report << "marker_at_main=" << std::filesystem::exists(directory / "init.marker") << "\n";
 	report << "mod_loaded=" << (GetModuleHandleW(L"E33AyoOnline.dll") != nullptr) << "\n";
 	report << "version_call_works=" << (version_size > 0) << "\n";
+	report << "version_query_works=" << version_query_works << "\n";
 	report << "proxy_loaded=" << (proxy != nullptr && same_path(module_path(proxy), directory / "version.dll")) << "\n";
 	report << "system_version_loaded=" << system_version_loaded << "\n";
 	return 0;
