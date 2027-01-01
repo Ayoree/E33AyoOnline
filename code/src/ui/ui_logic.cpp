@@ -406,6 +406,13 @@ std::string player_name(const net::SessionView& view, std::uint8_t player)
 	return found != view.players.end() ? found->name : tr(text::numbered_player, player);
 }
 
+bool can_teleport_to(
+	const net::SessionView& session, const game::CoopView& coop, const net::PlayerView& player) noexcept
+{
+	return (session.status == net::Status::hosting || session.status == net::Status::connected) && coop.available
+		   && player.id != session.local_id && !player.away && std::ranges::contains(coop.teleport_targets, player.id);
+}
+
 std::string join_notice_text(
 	const std::vector<net::JoinRequestView>& requests, std::string_view key, std::string_view accept)
 {
@@ -1174,6 +1181,10 @@ std::vector<ToastNotice> transient_toasts(const net::SessionView& session, const
 	if (recent(coop->picto_take_refused_us))
 	{
 		toasts.push_back({ Kind::warning, tr(text::worn_by_other) });
+	}
+	if (recent(coop->teleport_failed_us))
+	{
+		toasts.push_back({ Kind::warning, tr(text::teleport_failed) });
 	}
 	if (battle != nullptr && recent(battle->abandon_refused_us))
 	{

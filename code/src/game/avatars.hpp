@@ -95,6 +95,8 @@ public:
 	// This player's own streams; motion and pose are nullopt when there is no pawn to read.
 	[[nodiscard]] virtual motion::PresenceSample presence() = 0;
 	[[nodiscard]] virtual std::optional<motion::MotionSample> motion() = 0;
+	// Move the local pawn, respecting collision and the current game state.
+	[[nodiscard]] virtual bool teleport(const motion::MotionSample& destination) = 0;
 	[[nodiscard]] virtual std::optional<motion::PoseSample> pose() = 0;
 	// nullopt without a local world character.
 	[[nodiscard]] virtual std::optional<motion::AimSample> aim() = 0;
@@ -186,6 +188,12 @@ public:
 	void characters_changed();
 	// The host: its map change finished; its clients follow.
 	void map_changed();
+	// A guest keeps its own position through retries and returns there only after an abandon.
+	void remember_battle_entry(bool retried);
+	void abandoned();
+	void restore_after_abandon();
+	[[nodiscard]] std::vector<net::PlayerId> teleport_targets() const;
+	[[nodiscard]] bool teleport_to(net::PlayerId player);
 	// This machine's game swapped the character its player walks as for a scene: `character` stands in for the
 	// player's own until every such scene ended, the roster unchanged.
 	void scene_swapped(Scene scene, const std::string& character);
@@ -264,6 +272,7 @@ private:
 	// The host: the player after `current` in player order with a character on the watcher's map, around the end.
 	[[nodiscard]] std::optional<net::PlayerId> next_followed(net::PlayerId watcher, net::PlayerId current) const;
 	[[nodiscard]] std::optional<std::uint64_t> map_of(net::PlayerId player) const;
+	[[nodiscard]] const motion::MotionSample* destination(net::PlayerId player) const;
 	void switch_player(net::PlayerId player);
 	// This machine: its game told whether its player watches, before any walk_as.
 	void sync_watching();
@@ -289,6 +298,13 @@ private:
 	std::map<net::PlayerId, net::PlayerId> m_watching; // a player with no character to the player it follows
 	bool m_distribution_pending = false; // the host: its game could not tell the party yet
 	motion::PresenceSample m_presence;
+	struct BattleEntry
+	{
+		std::uint64_t map;
+		motion::MotionSample at;
+		std::uint64_t return_until_us = 0;
+	};
+	std::optional<BattleEntry> m_battle_entry;
 	bool m_absent = false; // as last written
 	std::uint8_t m_returns = 0; // from an absence, counted as jumps in this player's motion
 	bool m_motion_missing = false; // as last logged

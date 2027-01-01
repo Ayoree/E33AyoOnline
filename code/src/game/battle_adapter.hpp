@@ -28,6 +28,8 @@
 namespace e33::game
 {
 
+class Avatars;
+
 class BattleAdapter final : public BattleGame
 {
 public:
@@ -49,7 +51,7 @@ public:
 		std::function<void()> leave;
 	};
 
-	BattleAdapter(GameAdapter& game, const Replicator& replicator, Callbacks callbacks);
+	BattleAdapter(GameAdapter& game, Avatars& avatars, const Replicator& replicator, Callbacks callbacks);
 	~BattleAdapter() override;
 
 	void attach(Battle& battle) noexcept
@@ -298,6 +300,7 @@ private:
 	void forget_battle();
 
 	GameAdapter& m_game;
+	Avatars& m_avatars;
 	const Replicator& m_replicator;
 	Callbacks m_callbacks;
 	Battle* m_battle = nullptr;

@@ -10,6 +10,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -27,6 +28,11 @@ namespace
 class FakeAvatarGame final : public AvatarGame
 {
 public:
+	FakeAvatarGame()
+	{
+		moving.movement_mode = 1;
+	}
+
 	std::optional<Characters> characters() override
 	{
 		return walkable;
@@ -48,6 +54,17 @@ public:
 	std::optional<motion::MotionSample> motion() override
 	{
 		return moving;
+	}
+	bool teleport(const motion::MotionSample& destination) override
+	{
+		if (!can_move)
+		{
+			return false;
+		}
+		moving.location = destination.location;
+		moving.rotation = destination.rotation;
+		++teleports;
+		return true;
 	}
 	std::optional<motion::PoseSample> pose() override
 	{
@@ -77,6 +94,8 @@ public:
 	std::vector<std::string> walked;
 	motion::PresenceSample here{ 42, motion::Presence::walking };
 	motion::MotionSample moving;
+	bool can_move = true;
+	int teleports = 0;
 	motion::PoseSample posing;
 	std::optional<motion::AimSample> aiming;
 	std::vector<ShownPlayer> shown;
@@ -842,6 +861,170 @@ TEST_CASE("a client follows the host's map change", "[game][avatars]")
 	world.host->avatars.map_changed();
 	world.run(1);
 	CHECK(world.client(0).follows == 1);
+}
+
+TEST_CASE("hosts and guests can teleport to any other player on their map", "[game][avatars]")
+{
+	World world;
+	world.join(0);
+	world.join(1);
+	auto& host = *world.host;
+	auto& guest = world.client(0);
+	auto& other = world.client(1);
+	host.game.moving.location = { 120, 450, 700 };
+	other.game.moving.location = { 4000, 100, 300 };
+	other.game.here.state = motion::Presence::riding;
+	world.run(30);
+	CHECK(host.avatars.teleport_targets() == std::vector<net::PlayerId>{ 1, 2 });
+	CHECK(guest.avatars.teleport_targets() == std::vector<net::PlayerId>{ 0, 2 });
+	CHECK_FALSE(guest.avatars.teleport_to(1));
+	CHECK(guest.avatars.teleport_to(0));
+	CHECK(guest.game.moving.location == host.game.moving.location);
+	CHECK(guest.avatars.teleport_to(2));
+	CHECK(guest.game.moving.location == other.game.moving.location);
+	CHECK(host.avatars.teleport_to(2));
+	CHECK(host.game.moving.location == other.game.moving.location);
+	CHECK(other.game.teleports == 0);
+	world.run(3);
+	CHECK(other.avatars.teleport_to(0));
+	CHECK(other.game.moving.location == host.game.moving.location);
+}
+
+TEST_CASE("teleport uses the last real position and checks that the destination is still usable", "[game][avatars]")
+{
+	World world(1);
+	world.join(0);
+	auto& host = *world.host;
+	auto& guest = world.client(0);
+	guest.game.moving.location = { 900, 20, 50 };
+	guest.game.moving.velocity.x = 100;
+	world.run(30, 100'000);
+	REQUIRE(host.avatars.teleport_to(1));
+	CHECK(host.game.moving.location == guest.game.moving.location);
+	SECTION("the local player changed map before the click ran")
+	{
+		host.game.here.map = 99;
+	}
+	SECTION("the friend left")
+	{
+		host.avatars.player_left(1);
+	}
+	SECTION("the friend changed map")
+	{
+		guest.game.here.map = 99;
+		world.run(3);
+	}
+	SECTION("the friend is hidden")
+	{
+		guest.game.here = {};
+		world.run(3);
+	}
+	SECTION("the player is watching")
+	{
+		host.game.walkable = Characters{ { "Frey" }, { "Frey" } };
+		host.avatars.characters_changed();
+		world.run(3);
+		REQUIRE(guest.game.watching);
+		CHECK(guest.avatars.teleport_targets().empty());
+		CHECK_FALSE(guest.avatars.teleport_to(0));
+	}
+	SECTION("the friend is in the air")
+	{
+		guest.game.moving.movement_mode = 3;
+		world.run(3);
+	}
+	SECTION("the position is invalid")
+	{
+		guest.game.moving.location.z = std::numeric_limits<float>::infinity();
+		world.run(3);
+	}
+	SECTION("the engine refused the move")
+	{
+		host.game.can_move = false;
+	}
+	CHECK_FALSE(host.avatars.teleport_to(1));
+	CHECK(host.game.teleports == 1);
+}
+
+TEST_CASE("abandoning a battle returns each guest to their own entry point once", "[game][avatars]")
+{
+	World world;
+	world.join(0);
+	world.join(1);
+	auto& first = world.client(0);
+	auto& second = world.client(1);
+	first.game.moving.location = { 30'000, -50'000, 900 };
+	first.game.moving.rotation.yaw = 75;
+	second.game.moving.location = { 31'000, -50'000, 880 };
+	const auto entry = first.game.moving;
+	const auto other = second.game.moving;
+	first.avatars.remember_battle_entry(false);
+	second.game.here.state = motion::Presence::riding;
+	second.avatars.remember_battle_entry(false);
+	second.game.here.state = motion::Presence::walking;
+	first.game.moving = {};
+	second.game.moving = {};
+	first.avatars.remember_battle_entry(true);
+	first.avatars.abandoned();
+	second.avatars.abandoned();
+	first.game.here = {};
+	first.avatars.restore_after_abandon();
+	CHECK(first.game.teleports == 0);
+	first.game.here = { 42, motion::Presence::walking };
+	first.game.can_move = false;
+	first.avatars.restore_after_abandon();
+	CHECK(first.game.teleports == 0);
+	first.game.can_move = true;
+	first.avatars.restore_after_abandon();
+	second.avatars.restore_after_abandon();
+	first.avatars.restore_after_abandon();
+	CHECK(first.game.moving.location == entry.location);
+	CHECK(first.game.moving.rotation == entry.rotation);
+	CHECK(second.game.moving.location == other.location);
+	CHECK(first.game.teleports == 1);
+	CHECK(second.game.teleports == 1);
+	CHECK(world.host->game.teleports == 0);
+}
+
+TEST_CASE("a battle return cannot move a guest after a change of world or session", "[game][avatars]")
+{
+	World world(1);
+	world.join(0);
+	auto& guest = world.client(0);
+	guest.game.moving.location = { 7000, 300, 20 };
+	guest.avatars.remember_battle_entry(false);
+	guest.game.moving.location = {};
+	SECTION("a normal finish")
+	{
+		guest.avatars.restore_after_abandon();
+	}
+	SECTION("a change of map")
+	{
+		guest.avatars.abandoned();
+		guest.game.here.map = 43;
+	}
+	SECTION("a new load on the same map")
+	{
+		guest.avatars.abandoned();
+		guest.avatars.arrived(std::nullopt);
+	}
+	SECTION("disconnect")
+	{
+		guest.avatars.abandoned();
+		guest.avatars.reset();
+	}
+	SECTION("a new battle")
+	{
+		guest.avatars.abandoned();
+		guest.avatars.remember_battle_entry(false);
+	}
+	SECTION("the pawn came back too late")
+	{
+		guest.avatars.abandoned();
+		world.clock += 16'000'000;
+	}
+	guest.avatars.restore_after_abandon();
+	CHECK(guest.game.teleports == 0);
 }
 
 // A scene's own character

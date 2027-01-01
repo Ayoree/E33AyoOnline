@@ -1,5 +1,6 @@
 #include "battle_adapter.hpp"
 
+#include "avatars.hpp"
 #include "ue_access.hpp"
 
 #include <e33/net/hash.hpp>
@@ -334,8 +335,8 @@ std::wstring_view defense_function(Move move)
 
 } // namespace
 
-BattleAdapter::BattleAdapter(GameAdapter& game, const Replicator& replicator, Callbacks callbacks)
-	: m_game(game), m_replicator(replicator), m_callbacks(std::move(callbacks)),
+BattleAdapter::BattleAdapter(GameAdapter& game, Avatars& avatars, const Replicator& replicator, Callbacks callbacks)
+	: m_game(game), m_avatars(avatars), m_replicator(replicator), m_callbacks(std::move(callbacks)),
 	  m_game_over({ .client_in_game =
 						[this]
 					{
@@ -1798,6 +1799,7 @@ bool BattleAdapter::start(const BattleParams& params, bool retried)
 	{
 		return false;
 	}
+	m_avatars.remember_battle_entry(retried);
 	if (retried && start_retried())
 	{
 		core::log::info("battle: the retried battle starts here with the host's");
@@ -4246,6 +4248,7 @@ void BattleAdapter::abandon()
 	UObject* battle = manager();
 	if (ue::Frame* choice = m_reflected.frame(battle, L"TriggerAbandonBattle"))
 	{
+		m_avatars.abandoned();
 		const Own own(m_own_choice);
 		if (const auto called = choice->invoke(battle); !called)
 		{

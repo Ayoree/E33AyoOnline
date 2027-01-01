@@ -115,6 +115,9 @@ struct SessionControls
 // A player's name in the session, "player <id>" when it has no row.
 [[nodiscard]] std::string player_name(const net::SessionView& view, std::uint8_t player);
 
+[[nodiscard]] bool can_teleport_to(
+	const net::SessionView& session, const game::CoopView& coop, const net::PlayerView& player) noexcept;
+
 // A line of the corner notices: its kind sets its place. A join request and a wait show on the game's banner
 // (wait_banner_text), a news line as a game toast.
 struct CornerNotice
@@ -298,9 +301,9 @@ struct ToastNotice
 // or heal, who watches this machine's conversation, another player's cutscene that plays for them alone, and the
 // players' comings and goings (`connection_news`, the news lines ConnectionNotices gave this frame). The refusals
 // (warning), an action of this player's that did not happen: a dropped transition, New Game Plus on a client, a lone
-// cutscene's own start, a busy NPC, a held chest, a party removal, a character change, a worn picto, an abandon. Each
-// stands while recent, so the diff below fires it once. `coop` and `battle` may be null (with no coop, only the
-// connection news stand).
+// cutscene's own start, a busy NPC, a held chest, a party removal, a character change, a worn picto, an abandon or a
+// failed teleport. Each stands while recent, so the diff below fires it once. `coop` and `battle` may be null (with
+// no coop, only the connection news stand).
 [[nodiscard]] std::vector<ToastNotice> transient_toasts(const net::SessionView& session, const game::CoopView* coop,
 	const game::BattleView* battle, std::span<const std::string> connection_news, std::uint64_t now_us);
 

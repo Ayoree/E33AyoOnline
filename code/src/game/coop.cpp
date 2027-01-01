@@ -51,6 +51,7 @@
 #include <e33/core/perf.hpp>
 #include <e33/core/text.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstring>
@@ -275,7 +276,7 @@ struct Coop::Impl
 											   {
 												   battle.owners_changed();
 											   } }),
-		  battle_game(game, replicator,
+		  battle_game(game, avatars, replicator,
 			  { .party =
 					  [this]
 				  {
@@ -670,6 +671,8 @@ struct Coop::Impl
 	std::uint64_t character_change_refused_us = 0;
 	bool character_change_unowned = false;
 	std::uint64_t picto_take_refused_us = 0;
+	std::uint64_t teleport_failed_us = 0;
+	std::optional<net::PlayerId> teleport_requested;
 	std::uint64_t cinematic_refused_us = 0;
 	net::PlayerId cinematic_refused_origin = net::host_player;
 	std::uint64_t npc_busy_us = 0;
@@ -688,6 +691,7 @@ struct Coop::Impl
 	void add_tutorial_hooks();
 	void tick();
 	void tick_avatars(const std::shared_ptr<const net::SessionView>& session_view);
+	[[nodiscard]] bool can_teleport();
 	[[nodiscard]] bool client_in_game() const;
 	[[nodiscard]] bool client_follows_host() const;
 	// This machine's menus may not change the character: another player controls it.
@@ -1376,6 +1380,8 @@ void Coop::Impl::role_changed(CoopView::Role now_role, net::PlayerId local)
 	}
 	role = now_role;
 	link_down = false;
+	teleport_requested.reset();
+	teleport_failed_us = 0;
 	if ((role != CoopView::Role::none) != was_in_session)
 	{
 		game.tutorials_changed();
@@ -1399,6 +1405,7 @@ void Coop::Impl::role_changed(CoopView::Role now_role, net::PlayerId local)
 // avatars go, a battle is left), and the game stays in the host's world.
 void Coop::Impl::link_lost()
 {
+	teleport_requested.reset();
 	core::log::info("game: the link to the host is lost; this game stays in the host's world until it is back");
 	transitions.link_lost();
 	replicator.stop();
@@ -1699,7 +1706,34 @@ void Coop::Impl::tick_avatars(const std::shared_ptr<const net::SessionView>& ses
 	avatar_game.set_names(
 		session_view ? std::span<const net::PlayerView>(session_view->players) : std::span<const net::PlayerView>());
 	avatar_game.tick();
+	if (!battle.active())
+	{
+		avatars.restore_after_abandon();
+	}
 	avatars.update();
+	if (const auto target = std::exchange(teleport_requested, std::nullopt))
+	{
+		const bool connected
+			= session_view
+			  && (session_view->status == net::Status::hosting || session_view->status == net::Status::connected);
+		const bool present = connected
+							 && std::ranges::any_of(session_view->players,
+								 [target](const net::PlayerView& peer)
+								 {
+									 return peer.id == *target && !peer.away;
+								 });
+		if (!present || !can_teleport() || !avatars.teleport_to(*target))
+		{
+			teleport_failed_us = net::steady_now_us();
+		}
+	}
+}
+
+bool Coop::Impl::can_teleport()
+{
+	return replicator.live() && !link_down && !battle.active() && !map_ready && !title_started && !to_title
+		   && !host.traveling() && !battle_game.game_over().wait().waiting()
+		   && !dialogue_views.talking(replicator.local()) && !dialogue_views.watching();
 }
 
 void Coop::Impl::publish_battle()
@@ -1786,6 +1820,7 @@ void Coop::Impl::publish()
 	view->character_change_refused_us = character_change_refused_us;
 	view->character_change_unowned = character_change_unowned;
 	view->picto_take_refused_us = picto_take_refused_us;
+	view->teleport_failed_us = teleport_failed_us;
 	view->cinematics = cinematics.view();
 	const DialogueViews::View dialogue_view = dialogue_views.view();
 	for (const DialogueViews::Shown& shown : dialogue_view.views)
@@ -1828,6 +1863,11 @@ void Coop::Impl::publish()
 	{
 		view->menu_open = game.menu_open();
 		view->ui_input = game.ui_input();
+		if (can_teleport() && !view->paused && !view->menu_open && !view->ui_input && !view->cinematics.here
+			&& !view->travel_requested && !view->travel_pending && !view->travel_faded)
+		{
+			view->teleport_targets = avatars.teleport_targets();
+		}
 	}
 	if (last == nullptr || *last != *view)
 	{
@@ -2169,6 +2209,15 @@ void Coop::assign_character(std::uint8_t player, std::string character)
 		[impl = m_impl.get(), player, character = std::move(character)]
 		{
 			impl->avatars.reassign(player, character);
+		});
+}
+
+void Coop::teleport_to(std::uint8_t player)
+{
+	ue::runtime::post_to_game_thread(
+		[impl = m_impl.get(), player]
+		{
+			impl->teleport_requested = player;
 		});
 }
 

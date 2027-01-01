@@ -2892,7 +2892,19 @@ void Battle::on_event(const wire::Event& event)
 			{
 				if (battle == m_battle && m_active && !is_host())
 				{
-					m_game.abandon();
+					if (m_pending_start)
+					{
+						m_retrying = false;
+						if (m_story_battle == battle)
+						{
+							m_story_battle_ended = true;
+						}
+						finish();
+					}
+					else if (m_local_battle == battle)
+					{
+						m_game.abandon();
+					}
 				}
 				return;
 			}

@@ -567,6 +567,44 @@ std::optional<motion::MotionSample> AvatarAdapter::motion()
 	return sample;
 }
 
+bool AvatarAdapter::teleport(const motion::MotionSample& destination)
+{
+	UObject* pawn = local_pawn();
+	if (!m_active || m_watching || m_pending || !is_a(pawn, world_character_class)
+		|| read_bool(pawn, L"bHidden").value_or(true) || playing_cinematic() || m_game.game_paused()
+		|| m_game.gameplay_paused() || m_game.menu_open() || m_game.ui_input() || m_game.busy() != Busy::none)
+	{
+		return false;
+	}
+	UObject* movement = object_field(pawn, L"CharacterMovement");
+	if (!m_reflected.call_bool(movement, L"IsMovingOnGround").value_or(false)
+		|| m_reflected.call_bool(pawn, L"IsInCustomMovement").value_or(true))
+	{
+		return false;
+	}
+	ue::Frame* move = frame(pawn, L"K2_TeleportTo");
+	if (move == nullptr)
+	{
+		return false;
+	}
+	const auto& at = destination.location;
+	const Vec position{ at.x, at.y, at.z };
+	const Vec rotation{ destination.rotation.pitch, destination.rotation.yaw, destination.rotation.roll };
+	move->set_struct(L"DestLocation", L"Vector", bytes_of(position))
+		.set_struct(L"DestRotation", L"Rotator", bytes_of(rotation));
+	if (!move->invoke(pawn) || !move->get<bool>(L"ReturnValue").value_or(false))
+	{
+		return false;
+	}
+	if (ue::Frame* stop = frame(movement, L"StopMovementImmediately"))
+	{
+		(void)stop->invoke(movement);
+	}
+	++m_teleports;
+	m_last_location.reset();
+	return true;
+}
+
 UObject* AvatarAdapter::linked(UObject* mesh, std::wstring_view graph)
 {
 	const ue::reflection::Property* instances = field(mesh, L"LinkedInstances");

@@ -276,8 +276,7 @@ void character_cell(
 	}
 }
 
-// `game_view` gives the character column, and on the host the "Game" one; null leaves them out. `coop` lets the
-// host reassign characters.
+// The host can reassign characters. Everyone can teleport to a friend in the same area.
 void players_table(const net::SessionView& view, const game::CoopView* game_view, game::Coop* coop)
 {
 	constexpr ImGuiTableFlags flags
@@ -360,6 +359,24 @@ void players_table(const net::SessionView& view, const game::CoopView* game_view
 		}
 	}
 	ImGui::EndTable();
+	if (game_view == nullptr || coop == nullptr)
+	{
+		return;
+	}
+	for (const net::PlayerView& player : view.players)
+	{
+		if (!can_teleport_to(view, *game_view, player))
+		{
+			continue;
+		}
+		ImGui::PushID(static_cast<int>(player.id));
+		if (ImGui::Button(tr(text::teleport_to, player.name).c_str()))
+		{
+			coop->teleport_to(player.id);
+			internal::set_visible(false);
+		}
+		ImGui::PopID();
+	}
 }
 
 void join_requests(net::Session& session, const net::SessionView& view)
@@ -584,7 +601,7 @@ void connected(
 	}
 	game_unavailable(coop);
 	ImGui::Spacing();
-	players_table(view, coop, nullptr);
+	players_table(view, coop, coop_control);
 	if (ImGui::Button(tr(text::leave)))
 	{
 		session.leave();

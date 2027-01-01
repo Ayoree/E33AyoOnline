@@ -4,6 +4,7 @@
 #include <e33/net/serialize.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace e33::game
@@ -64,6 +65,16 @@ NameTagState name_tag_calls(
 
 namespace
 {
+
+constexpr std::uint64_t return_timeout_us = 15'000'000;
+
+bool valid_destination(const motion::MotionSample& sample)
+{
+	const auto& at = sample.location;
+	const auto& rotation = sample.rotation;
+	return std::isfinite(at.x) && std::isfinite(at.y) && std::isfinite(at.z) && std::isfinite(rotation.pitch)
+		   && std::isfinite(rotation.yaw) && std::isfinite(rotation.roll);
+}
 
 std::vector<std::byte> assignment(net::PlayerId player, const std::string& character)
 {
@@ -170,6 +181,7 @@ void Avatars::set_in_game(bool in_game)
 	m_applied.reset();
 	if (!in_game)
 	{
+		m_battle_entry.reset();
 		// A client's load: its pawn's begin play activates the assignment through the pre hook
 		end_scenes(false);
 		m_game.show({});
@@ -531,6 +543,104 @@ void Avatars::map_changed()
 	}
 }
 
+void Avatars::remember_battle_entry(bool retried)
+{
+	if (retried && m_battle_entry && m_battle_entry->return_until_us == 0)
+	{
+		return;
+	}
+	m_battle_entry.reset();
+	if (!m_in_game || is_host() || m_out_of_play || watches(m_replicator.local()))
+	{
+		return;
+	}
+	const auto presence = m_game.presence();
+	if (presence.state != motion::Presence::absent && presence.map != 0)
+	{
+		if (const auto at = m_game.motion(); at && valid_destination(*at))
+		{
+			m_battle_entry = BattleEntry{ presence.map, *at };
+		}
+	}
+}
+
+void Avatars::abandoned()
+{
+	if (m_battle_entry)
+	{
+		m_battle_entry->return_until_us = m_callbacks.host_time_us() + return_timeout_us;
+	}
+}
+
+void Avatars::restore_after_abandon()
+{
+	if (!m_battle_entry || m_battle_entry->return_until_us == 0)
+	{
+		return;
+	}
+	const auto here = m_game.presence();
+	if (m_callbacks.host_time_us() >= m_battle_entry->return_until_us || !m_in_game || m_out_of_play
+		|| watches(m_replicator.local()) || (here.state != motion::Presence::absent && here.map != m_battle_entry->map))
+	{
+		m_battle_entry.reset();
+		return;
+	}
+	// Cleanup can precede possession of the exploration pawn.
+	if (here.state != motion::Presence::absent && m_game.teleport(m_battle_entry->at))
+	{
+		core::log::info("avatars: restored the guest's position after abandoning the battle");
+		m_battle_entry.reset();
+	}
+}
+
+const motion::MotionSample* Avatars::destination(net::PlayerId player) const
+{
+	if (!m_in_game || !m_replicator.live() || m_out_of_play || m_stand_in || watches(m_replicator.local())
+		|| (m_battle_entry && m_battle_entry->return_until_us != 0) || m_presence.state == motion::Presence::absent
+		|| m_presence.map == 0 || player == m_replicator.local() || !m_roster.entries().contains(player)
+		|| watches(player))
+	{
+		return nullptr;
+	}
+	const auto remote = m_remotes.find(player);
+	if (remote == m_remotes.end() || !remote->second.has_presence
+		|| remote->second.presence.state == motion::Presence::absent || remote->second.presence.map != m_presence.map)
+	{
+		return nullptr;
+	}
+	// A stationary player sends no new samples. Use the last real position, without extrapolation.
+	const auto* at = remote->second.buffer.newest();
+	if (at == nullptr || !valid_destination(*at) || !motion::on_ground(at->movement_mode))
+	{
+		return nullptr;
+	}
+	return at;
+}
+
+std::vector<net::PlayerId> Avatars::teleport_targets() const
+{
+	std::vector<net::PlayerId> targets;
+	for (const auto& [player, remote] : m_remotes)
+	{
+		if (destination(player))
+		{
+			targets.push_back(player);
+		}
+	}
+	return targets;
+}
+
+bool Avatars::teleport_to(net::PlayerId player)
+{
+	const auto* at = destination(player);
+	if (at == nullptr || m_game.presence() != m_presence || !m_game.teleport(*at))
+	{
+		return false;
+	}
+	core::log::info("avatars: teleported to player {}", player);
+	return true;
+}
+
 void Avatars::scene_swapped(Scene scene, const std::string& character)
 {
 	if (!m_in_game || character.empty())
@@ -582,6 +692,7 @@ std::optional<std::string> Avatars::camp_left()
 
 void Avatars::arrived(std::optional<std::string> camp_character)
 {
+	m_battle_entry.reset();
 	const auto stood_in = stand_in();
 	end_scenes(false);
 	if (camp_character && !camp_character->empty() && !(m_camp && same_character(*m_camp, *camp_character)))
@@ -935,6 +1046,7 @@ void Avatars::write_state(std::vector<wire::StateEntry>& out)
 
 void Avatars::reset()
 {
+	m_battle_entry.reset();
 	m_roster.clear();
 	m_remotes.clear();
 	m_players.clear();

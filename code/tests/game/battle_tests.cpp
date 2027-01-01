@@ -3092,6 +3092,65 @@ TEST_CASE("the host's reserve team and abandon reach the clients; a client's own
 	CHECK(world.client(0).battle.controls(monoco));
 }
 
+TEST_CASE("abandon cancels a guest's pending start without abandoning a different battle", "[game][battle]")
+{
+	World world;
+	auto& guest = world.client(0);
+	guest.game.can_start = false;
+	world.start();
+	REQUIRE(guest.battle.active());
+	REQUIRE(guest.game.started.empty());
+	world.host->battle.abandon_chosen();
+	world.star.deliver();
+	guest.game.can_start = true;
+	world.run();
+	CHECK_FALSE(guest.battle.active());
+	CHECK(guest.game.started.empty());
+	CHECK(guest.game.abandons == 0);
+}
+
+TEST_CASE("abandoning a pending retry leaves the next encounter free to start normally", "[game][battle]")
+{
+	World world;
+	world.start();
+	auto& guest = world.client(0);
+	world.host->battle.ending(battle_defeat);
+	guest.battle.ending(battle_defeat);
+	world.host->battle.retry_chosen(false);
+	world.star.deliver();
+	world.host->battle.ended();
+	guest.battle.ended();
+	world.star.deliver();
+	guest.game.can_start = false;
+	world.start();
+	REQUIRE(guest.battle.retry_pending());
+	world.host->battle.abandon_chosen();
+	world.host->battle.ended();
+	world.star.deliver();
+	guest.game.can_start = true;
+	world.start();
+	CHECK(guest.game.retried == std::vector{ false, false });
+	CHECK(guest.game.abandons == 0);
+}
+
+TEST_CASE("abandoning a pending story battle releases the host's check", "[game][battle]")
+{
+	World world;
+	auto& guest = world.client(0);
+	guest.game.can_start = false;
+	guest.battle.story_battle_requested(arena_battle("GestralArena_1"));
+	world.star.deliver();
+	world.run(2);
+	REQUIRE(guest.battle.active());
+	REQUIRE(guest.game.started.empty());
+	world.host->battle.abandon_chosen();
+	world.host->battle.ended();
+	world.star.deliver();
+	world.run(2);
+	CHECK(world.story_overs == std::vector<net::PlayerId>{ 1 });
+	CHECK(guest.game.abandons == 0);
+}
+
 TEST_CASE("an owner's defensive move is replayed on the others", "[game][battle]")
 {
 	World world;

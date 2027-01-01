@@ -449,6 +449,38 @@ TEST_CASE("every end reason worth telling has words, and they carry the detail",
 	}
 }
 
+TEST_CASE("hosts and guests can teleport only to available friends", "[ui][session]")
+{
+	e33::net::SessionView session;
+	e33::game::CoopView coop;
+	coop.available = true;
+	coop.teleport_targets = { 0, 1, 2 };
+	e33::net::PlayerView player;
+	session.status = e33::net::Status::hosting;
+	player.id = 1;
+	CHECK(can_teleport_to(session, coop, player));
+	session.status = e33::net::Status::connected;
+	session.local_id = 1;
+	player.id = 0;
+	CHECK(can_teleport_to(session, coop, player));
+	player.id = 2;
+	CHECK(can_teleport_to(session, coop, player));
+	player.id = 1;
+	CHECK_FALSE(can_teleport_to(session, coop, player));
+	player.id = 2;
+	player.away = true;
+	CHECK_FALSE(can_teleport_to(session, coop, player));
+	player.away = false;
+	session.status = e33::net::Status::reconnecting;
+	CHECK_FALSE(can_teleport_to(session, coop, player));
+	session.status = e33::net::Status::connected;
+	coop.available = false;
+	CHECK_FALSE(can_teleport_to(session, coop, player));
+	coop.available = true;
+	coop.teleport_targets.clear();
+	CHECK_FALSE(can_teleport_to(session, coop, player));
+}
+
 TEST_CASE("the client's game line follows the join, in words for the player", "[ui][game]")
 {
 	using e33::game::Busy;
@@ -1112,6 +1144,12 @@ TEST_CASE("transient events show as toasts: the news (a led travel, a rest, watc
 	coop.picto_take_refused_us = now;
 	CHECK(transient_toasts(session, &coop, nullptr, {}, now)
 		  == Toasts{ { ToastKind::warning, "This item is worn by a character you do not control." } });
+	coop = {};
+
+	coop.teleport_failed_us = now;
+	CHECK(transient_toasts(session, &coop, nullptr, {}, now)
+		  == Toasts{ { ToastKind::warning, "Could not teleport to that player." } });
+	CHECK(transient_toasts(session, &coop, nullptr, {}, now + travel_notice_us).empty());
 	coop = {};
 
 	// The battle's abandon refusal needs the battle view; it stands while recent, then clears

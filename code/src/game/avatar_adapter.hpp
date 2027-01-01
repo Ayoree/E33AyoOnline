@@ -84,6 +84,7 @@ public:
 	void walk_as(const std::string& character) override;
 	[[nodiscard]] motion::PresenceSample presence() override;
 	[[nodiscard]] std::optional<motion::MotionSample> motion() override;
+	[[nodiscard]] bool teleport(const motion::MotionSample& destination) override;
 	[[nodiscard]] std::optional<motion::PoseSample> pose() override;
 	[[nodiscard]] std::optional<motion::AimSample> aim() override;
 	void show(std::span<const ShownPlayer> players) override;

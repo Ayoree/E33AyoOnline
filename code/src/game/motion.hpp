@@ -53,6 +53,12 @@ struct PresenceSample
 	friend bool operator==(const PresenceSample&, const PresenceSample&) = default;
 };
 
+// EMovementMode::MOVE_Walking or MOVE_NavWalking.
+[[nodiscard]] constexpr bool on_ground(std::uint8_t mode) noexcept
+{
+	return mode == 1 || mode == 2;
+}
+
 struct MotionSample
 {
 	Vector location;
@@ -360,6 +366,10 @@ public:
 		return m_motion.size();
 	}
 	[[nodiscard]] std::optional<std::uint64_t> newest_stamp_us() const noexcept;
+	[[nodiscard]] const MotionSample* newest() const noexcept
+	{
+		return m_motion.empty() ? nullptr : &m_motion.back().sample;
+	}
 
 private:
 	template<typename T> struct Timed

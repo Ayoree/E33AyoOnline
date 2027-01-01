@@ -222,6 +222,9 @@ struct CoopView
 	std::vector<std::pair<std::uint8_t, std::vector<std::string>>> owned_characters; // each player's party members
 	// A player with no character free, to the player whose character it watches
 	std::vector<std::pair<std::uint8_t, std::uint8_t>> watching;
+	// Friends with a usable position on this map.
+	std::vector<std::uint8_t> teleport_targets;
+	std::uint64_t teleport_failed_us = 0;
 	std::vector<std::string> party_characters; // the host: the party's members, which it gives
 	std::uint64_t held_chest_us = 0; // the host: when its press on a chest another player held was last skipped
 	// When another player's rest or party heal last ran here, and whose
@@ -287,6 +290,8 @@ public:
 	[[nodiscard]] std::shared_ptr<const BattleView> battle_view() const;
 	// The host gives a player a party member.
 	void assign_character(std::uint8_t player, std::string character);
+	// Move this player's pawn on the game thread.
+	void teleport_to(std::uint8_t player);
 	// The dev Battle window on a client: its first alive hero loses 10 HP here only, for the barrier to repair.
 	void take_hp_here();
 	// A client's game-over wait: Esc opens the leave popup, or cancels the one open; nothing when no wait stands then.

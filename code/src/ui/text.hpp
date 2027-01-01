@@ -164,6 +164,7 @@ inline constexpr Label column_character{ "Character", "Персонаж" };
 inline constexpr Label column_ping{ "Ping", "Пинг" };
 inline constexpr Label column_loss{ "Loss", "Потери" };
 inline constexpr Label column_game{ "Game", "Игра" };
+inline constexpr Format<std::string_view> teleport_to{ "Teleport to {}", "Телепорт к {}" };
 inline constexpr Label host_and_you{ "(host, you)", "(хост, вы)" };
 inline constexpr Label host_mark{ "(host)", "(хост)" };
 inline constexpr Label you_mark{ "(you)", "(вы)" };
@@ -366,6 +367,8 @@ inline constexpr Format<std::string_view> player_rested{ "{} rested: the party i
 	"Привал игрока {}: отряд исцелён." };
 inline constexpr Format<std::string_view> player_healed{ "{} healed the party.", "Отряд исцелён игроком {}." };
 inline constexpr Label only_host_abandon{ "Only the host can abandon a battle.", "Покинуть бой может только хост." };
+inline constexpr Label teleport_failed{ "Could not teleport to that player.",
+	"Не удалось телепортироваться к игроку." };
 // A client's game-over wait on the wait banner, and its leave popup drawn by the game (game_over_texts)
 inline constexpr Label waiting_for_host{ "Waiting for the host...", "Ожидание хоста..." };
 inline constexpr Label leave_question{ "Do you really want to leave the party?",
