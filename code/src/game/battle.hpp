@@ -858,6 +858,9 @@ private:
 	// A client: its battle cannot follow the host's any more; the host's game must come again, asked for unless the
 	// host sends it anyway.
 	void go_out_of_step(std::string_view why, bool ask = true);
+	// A ready request or repair can span several ordered messages.
+	bool send_turn_state(net::PlayerId player, std::uint32_t turn, BattleState& state);
+	bool receive_turn_state(net::PlayerId player, net::Reader& reader);
 	// The host: a client's battle state against its own for the same turn; a difference sends the client a repair.
 	void compare_state(net::PlayerId player, std::uint32_t turn, const BattleState& theirs);
 	// A client: the host's state for the next turn, written here.
@@ -933,6 +936,13 @@ private:
 	// The host: its own battle state at the barrier before a turn, and a client's that came before it
 	std::optional<std::pair<std::uint32_t, BattleState>> m_own_state;
 	std::map<net::PlayerId, std::pair<std::uint32_t, BattleState>> m_early_states;
+	struct PartialState
+	{
+		std::uint32_t turn = 0;
+		std::uint32_t size = 0;
+		std::vector<std::byte> bytes;
+	};
+	std::map<net::PlayerId, PartialState> m_partial_states;
 	std::string m_state_difference; // the last one
 	std::string m_repair; // the last repair: sent (the host) or written (a client)
 	bool m_retrying = false; // a client: the game's own retry runs, its restart waits for the host's start

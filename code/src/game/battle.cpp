@@ -20,6 +20,10 @@ namespace e33::game
 namespace
 {
 
+constexpr std::size_t max_battle_state_bytes = 1024 * 1024;
+constexpr std::size_t max_buff_path = 1024;
+constexpr std::size_t state_part_bytes = wire::max_payload - 4 * sizeof(std::uint32_t);
+
 template<typename Stream> bool serialize(Stream& s, WorldEnemy& enemy)
 {
 	return serialize(s, enemy.placed) && s.string(enemy.global_id, max_battle_name);
@@ -177,12 +181,16 @@ template<typename Stream> bool serialize(Stream& s, CharacterState::Buff& buff)
 {
 	std::int64_t turns = buff.turns;
 	std::int64_t stacks = buff.stacks;
-	if (!s.string(buff.name, max_battle_name) || !serialize(s, buff.source) || !s.svarint(turns) || !s.svarint(stacks))
+	if (!s.string(buff.name, max_buff_path) || !serialize(s, buff.source) || !s.svarint(turns) || !s.svarint(stacks))
 	{
 		return false;
 	}
 	if constexpr (Stream::reading)
 	{
+		if (!std::in_range<std::int32_t>(turns) || !std::in_range<std::int32_t>(stacks))
+		{
+			return false;
+		}
 		buff.turns = static_cast<std::int32_t>(turns);
 		buff.stacks = static_cast<std::int32_t>(stacks);
 	}
@@ -194,14 +202,19 @@ template<typename Stream> bool serialize(Stream& s, CharacterState& state)
 	std::int64_t shields = state.shields;
 	std::int64_t break_bar = state.break_bar;
 	auto dead = static_cast<std::uint8_t>(state.dead ? 1 : 0);
-	auto count = static_cast<std::uint8_t>(state.buffs.size());
+	std::uint64_t count = state.buffs.size();
 	if (!serialize(s, state.id) || !s.f64(state.hp) || !s.f64(state.ap) || !s.svarint(shields) || !s.svarint(break_bar)
-		|| !s.u8(dead) || !s.u8(count) || count > max_battle_list)
+		|| !s.u8(dead) || !s.varint(count))
 	{
 		return false;
 	}
 	if constexpr (Stream::reading)
 	{
+		// Each buff needs a name length, a source and two signed counts at minimum.
+		if (count > s.remaining() / (net_id_size + 3))
+		{
+			return false;
+		}
 		state.shields = static_cast<std::int32_t>(shields);
 		state.break_bar = break_bar;
 		state.dead = dead != 0;
@@ -212,6 +225,13 @@ template<typename Stream> bool serialize(Stream& s, CharacterState& state)
 		if (!serialize(s, buff))
 		{
 			return false;
+		}
+		if constexpr (!Stream::reading)
+		{
+			if (s.size() > max_battle_state_bytes)
+			{
+				return false;
+			}
 		}
 	}
 	auto values = static_cast<std::uint8_t>(state.mechanic.size());
@@ -613,6 +633,7 @@ void Battle::finish()
 	m_ready_for.clear();
 	m_own_state.reset();
 	m_early_states.clear();
+	m_partial_states.clear();
 	m_next.clear();
 	m_choice_ready = false;
 	m_choice_reached = false;
@@ -1007,9 +1028,117 @@ BattleState Battle::own_state()
 	return state;
 }
 
+bool Battle::send_turn_state(net::PlayerId player, std::uint32_t turn, BattleState& state)
+{
+	std::vector<std::byte> bytes;
+	net::Writer writer(bytes);
+	if (!serialize(writer, state) || bytes.size() > max_battle_state_bytes)
+	{
+		return false;
+	}
+	std::vector<std::byte> payload;
+	for (std::size_t offset = 0; offset < bytes.size(); offset += state_part_bytes)
+	{
+		payload.clear();
+		net::Writer part(payload);
+		part.u32(m_battle);
+		part.u32(turn);
+		part.u32(static_cast<std::uint32_t>(bytes.size()));
+		part.u32(static_cast<std::uint32_t>(offset));
+		part.raw(std::span(bytes).subspan(offset, std::min(state_part_bytes, bytes.size() - offset)));
+		if (is_host())
+		{
+			m_replicator.emit(*this, static_cast<std::uint8_t>(Type::repair), payload, player);
+		}
+		else if (!m_replicator.request(*this, static_cast<std::uint8_t>(Type::ready), payload))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool Battle::receive_turn_state(net::PlayerId player, net::Reader& reader)
+{
+	std::uint32_t battle = 0;
+	std::uint32_t turn = 0;
+	std::uint32_t size = 0;
+	std::uint32_t offset = 0;
+	if (!reader.u32(battle) || !reader.u32(turn) || !reader.u32(size) || !reader.u32(offset)
+		|| size > max_battle_state_bytes)
+	{
+		return false;
+	}
+	if (!m_active || battle != m_battle || turn <= m_turn || (is_host() && !m_members.contains(player)))
+	{
+		return true;
+	}
+	if (!is_host() && (!m_ready || turn != m_turn + 1))
+	{
+		return true;
+	}
+	if (!is_host() && size == 0 && offset == 0 && reader.at_end())
+	{
+		go_out_of_step("the host could not encode the battle repair");
+		return true;
+	}
+	if (offset >= size || reader.remaining() != std::min<std::size_t>(state_part_bytes, size - offset))
+	{
+		return false;
+	}
+	auto bytes = reader.rest();
+	if (size > state_part_bytes)
+	{
+		if (offset == 0)
+		{
+			m_partial_states[player] = { turn, size, {} };
+		}
+		const auto pending = m_partial_states.find(player);
+		if (pending == m_partial_states.end())
+		{
+			return false;
+		}
+		PartialState& partial = pending->second;
+		if (partial.turn != turn || partial.size != size || partial.bytes.size() != offset)
+		{
+			return false;
+		}
+		partial.bytes.insert(partial.bytes.end(), bytes.begin(), bytes.end());
+		if (partial.bytes.size() < size)
+		{
+			return true;
+		}
+		bytes = partial.bytes;
+	}
+	net::Reader input(bytes);
+	BattleState state;
+	const bool complete = serialize(input, state) && input.at_end();
+	m_partial_states.erase(player);
+	if (!complete)
+	{
+		return false;
+	}
+	if (!is_host())
+	{
+		apply_repair(turn, state);
+		return true;
+	}
+	m_ready_for[player] = std::max(m_ready_for[player], turn);
+	core::log::trace("battle: player {} is ready for turn {}", player, turn);
+	if (m_own_state && m_own_state->first == turn)
+	{
+		compare_state(player, turn, state);
+	}
+	else
+	{
+		m_early_states[player] = std::make_pair(turn, std::move(state));
+	}
+	return true;
+}
+
 void Battle::compare_state(net::PlayerId player, std::uint32_t turn, const BattleState& theirs)
 {
-	const BattleState& ours = m_own_state->second;
+	BattleState& ours = m_own_state->second;
 	const std::vector<std::string> found = differences(ours, theirs);
 	if (found.empty())
 	{
@@ -1021,13 +1150,19 @@ void Battle::compare_state(net::PlayerId player, std::uint32_t turn, const Battl
 	core::log::warn("battle: the battle state differs for {}", m_state_difference);
 
 	// Before the turn starts there: the repair comes first
-	std::vector<std::byte> payload;
-	net::Writer writer(payload);
-	BattleState copy = ours;
-	writer.u32(m_battle);
-	writer.u32(turn);
-	serialize(writer, copy);
-	m_replicator.emit(*this, static_cast<std::uint8_t>(Type::repair), payload, player);
+	if (!send_turn_state(player, turn, ours))
+	{
+		// A zero-length repair tells the guest to request a resync before the turn starts.
+		std::vector<std::byte> payload;
+		net::Writer writer(payload);
+		writer.u32(m_battle);
+		writer.u32(turn);
+		writer.u32(0);
+		writer.u32(0);
+		m_replicator.emit(*this, static_cast<std::uint8_t>(Type::repair), payload, player);
+		give_up(player, "the battle repair could not be encoded");
+		return;
+	}
 	m_repair = std::format("sent to player {} for turn {}", player, turn);
 	core::log::info("battle: player {} gets the host's battle state for turn {}", player, turn);
 }
@@ -1345,12 +1480,10 @@ void Battle::turn_requested()
 	BattleState state = own_state();
 	if (!is_host())
 	{
-		std::vector<std::byte> payload;
-		net::Writer writer(payload);
-		writer.u32(m_battle);
-		writer.u32(m_turn + 1);
-		serialize(writer, state);
-		m_replicator.request(*this, static_cast<std::uint8_t>(Type::ready), payload);
+		if (!send_turn_state(net::host_player, m_turn + 1, state))
+		{
+			go_out_of_step("the battle state could not be sent");
+		}
 		return;
 	}
 	const std::uint32_t turn = m_turn + 1;
@@ -1427,6 +1560,11 @@ void Battle::new_turn(std::uint32_t turn, NetId character)
 			return std::get<0>(entry.first) < turn;
 		});
 	m_turn = turn;
+	std::erase_if(m_partial_states,
+		[turn](const auto& entry)
+		{
+			return entry.second.turn <= turn;
+		});
 	m_turn_character = character;
 	m_choice_ready = false;
 	m_choice_reached = false;
@@ -2754,6 +2892,12 @@ void Battle::on_event(const wire::Event& event)
 			{
 				if (battle == m_battle && m_active)
 				{
+					if (const auto pending = m_partial_states.find(net::host_player);
+						pending != m_partial_states.end() && pending->second.turn == turn)
+					{
+						go_out_of_step("the turn arrived before the host's battle repair was complete");
+						return;
+					}
 					m_next.emplace_back(turn, character);
 					core::log::trace("battle: the host's turn {} is {}", turn, name_of(character));
 				}
@@ -2789,18 +2933,11 @@ void Battle::on_event(const wire::Event& event)
 		}
 		case Type::repair:
 		{
-			std::uint32_t battle = 0;
-			std::uint32_t turn = 0;
-			BattleState host;
-			if (reader.u32(battle) && reader.u32(turn) && serialize(reader, host) && reader.at_end())
+			if (!is_host() && m_active && !receive_turn_state(net::host_player, reader))
 			{
-				if (battle == m_battle && m_active && !is_host())
-				{
-					apply_repair(turn, host);
-				}
-				return;
+				go_out_of_step("the host's battle repair was malformed");
 			}
-			break;
+			return;
 		}
 		case Type::retry:
 		{
@@ -3033,24 +3170,8 @@ void Battle::on_request(net::PlayerId from, const wire::Request& request)
 		}
 		case Type::ready:
 		{
-			std::uint32_t battle = 0;
-			std::uint32_t turn = 0;
-			BattleState state;
-			if (reader.u32(battle) && reader.u32(turn) && serialize(reader, state) && reader.at_end())
+			if (receive_turn_state(from, reader))
 			{
-				if (battle == m_battle && m_active && m_members.contains(from))
-				{
-					m_ready_for[from] = std::max(m_ready_for[from], turn);
-					core::log::trace("battle: player {} is ready for turn {}", from, turn);
-					if (m_own_state && m_own_state->first == turn)
-					{
-						compare_state(from, turn, state);
-					}
-					else
-					{
-						m_early_states[from] = std::make_pair(turn, std::move(state));
-					}
-				}
 				return;
 			}
 			break;
@@ -3519,6 +3640,7 @@ void Battle::give_up(net::PlayerId player, std::string_view why, core::log::Leve
 		return;
 	}
 	m_ready_for.erase(player);
+	m_partial_states.erase(player);
 	for (const Hero& hero : m_heroes)
 	{
 		if (m_replicator.authority().owns(player, hero.id))

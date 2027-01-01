@@ -21,7 +21,7 @@ namespace e33::net::protocol
 inline constexpr std::uint32_t magic = 0x4E333345; // "E33N" little-endian
 // Bumped on any change of the wire format outside the frozen parts (the fixed header, connect_request, reject), or of
 // what its values mean.
-inline constexpr std::uint16_t version = 60;
+inline constexpr std::uint16_t version = 61;
 
 inline constexpr std::uint64_t us = 1;
 inline constexpr std::uint64_t ms = 1000 * us;

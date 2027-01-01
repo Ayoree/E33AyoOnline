@@ -1012,6 +1012,10 @@ void BattleAdapter::repair_buffs(UObject* stats, const CharacterState& have, con
 			{
 				return same(buff, other);
 			});
+		if (wanted != want.buffs.end() && *wanted == buff)
+		{
+			continue;
+		}
 		UObject* instance = instance_of(buff);
 		if (instance == nullptr)
 		{
@@ -1025,7 +1029,7 @@ void BattleAdapter::repair_buffs(UObject* stats, const CharacterState& have, con
 				(void)remove->invoke(component);
 			}
 		}
-		else if (*wanted != buff)
+		else
 		{
 			set_count(instance, *wanted);
 		}

@@ -1559,6 +1559,157 @@ TEST_CASE("a client's differing battle state is repaired at the barrier, before 
 	}
 }
 
+TEST_CASE("large buff lists keep the guest in control and repair before the next turn", "[game][battle]")
+{
+	const int count = GENERATE(64, 65, 255, 256, 600);
+	World world;
+	world.start();
+	auto& host = *world.host;
+	auto& guest = world.client(0);
+	auto& buffs = host.game.states[1].buffs;
+	for (int i = 0; i < count; ++i)
+	{
+		buffs.push_back(
+			{ std::format("/Game/Buffs/Buff_{:04}.Buff_{:04}_C", i, i), i % 2 == 0 ? frey : lune, i % 5 - 1, i + 1 });
+	}
+	guest.game.states = host.game.states;
+	std::ranges::reverse(guest.game.states[1].buffs);
+	world.turn(lune);
+	REQUIRE(guest.battle.view().turn == 1);
+	CHECK(guest.battle.controls(lune));
+	CHECK(host.battle.view().counts.state_differences == 0);
+	CHECK(guest.game.repairs.empty());
+
+	guest.game.states[1].buffs.front().stacks = 1;
+	world.turn(frey);
+	REQUIRE(guest.game.repairs.size() == 1);
+	CHECK(guest.game.states == host.game.states);
+	CHECK(guest.game.events == std::vector<std::string>{ "turn", "repair", "turn" });
+	CHECK(guest.battle.controls(lune));
+	CHECK(world.out_of_step == 0);
+}
+
+TEST_CASE("a large battle state crosses the reliable message limit without losing buffs", "[game][battle]")
+{
+	World world(2);
+	world.start();
+	auto& host = *world.host;
+	auto& guest = world.client(0);
+	auto& other = world.client(1);
+	auto& buffs = host.game.states[1].buffs;
+	for (int i = 0; i < 600; ++i)
+	{
+		buffs.push_back({ std::format("/Game/{}/Buff_{:04}.Buff_{:04}_C", std::string(260, 'a'), i, i), lune, 3, 1 });
+	}
+	other.game.states = host.game.states;
+	guest.game.states = host.game.states;
+	guest.game.states[1].buffs.pop_back();
+	guest.battle.turn_requested();
+	other.battle.turn_requested();
+	auto& packets = world.star.wires.packets;
+	REQUIRE(packets.size() > 2);
+	CHECK(std::ranges::all_of(packets,
+		[](const auto& packet)
+		{
+			return packet.data.size() <= net::max_reliable_message && wire::decode(packet.data).has_value();
+		}));
+	// Interleave the guests' requests without changing either guest's own order.
+	const auto first_other = std::ranges::find(packets, other.peer.id, &e33::tests::Packet::from);
+	REQUIRE(first_other != packets.end());
+	std::rotate(packets.begin() + 1, first_other, first_other + 1);
+	world.star.deliver();
+	host.battle.turn_requested();
+	world.run(2);
+	CHECK(guest.game.states == host.game.states);
+	CHECK(guest.game.events == std::vector<std::string>{ "repair", "turn" });
+	CHECK(other.game.events == std::vector<std::string>{ "turn" });
+	CHECK(guest.battle.controls(lune));
+	CHECK(world.out_of_step == 0);
+}
+
+TEST_CASE("an incomplete battle state cannot open the barrier or apply a partial repair", "[game][battle]")
+{
+	World world;
+	world.start();
+	auto& host = *world.host;
+	auto& guest = world.client(0);
+	host.game.states[1].buffs.resize(600, { std::string(160, 'b'), lune, 3, 1 });
+	guest.game.states = host.game.states;
+	guest.game.states[1].hp = 50;
+	host.battle.turn_requested();
+	guest.battle.turn_requested();
+	auto& packets = world.star.wires.packets;
+	REQUIRE(packets.size() == 2);
+	const auto last = std::move(packets.back());
+	packets.pop_back();
+	world.star.deliver();
+	world.run();
+	CHECK(host.game.next_turns == 0);
+	CHECK(host.battle.view().ready.empty());
+	CHECK(guest.game.repairs.empty());
+	host.peer.replicator.message(last.from, last.data);
+	CHECK(host.battle.view().ready == std::vector<net::PlayerId>{ 1 });
+	CHECK(host.battle.view().counts.state_differences == 1);
+	REQUIRE(packets.size() == 2);
+	SECTION("a missing final repair part")
+	{
+		packets.pop_back();
+	}
+	SECTION("a truncated final repair part")
+	{
+		packets.back().data.pop_back();
+	}
+	SECTION("a repair part from another turn")
+	{
+		packets.back().data[7 + sizeof(std::uint32_t)] = std::byte{ 2 };
+	}
+	world.star.deliver();
+	world.run(2);
+	CHECK(guest.game.repairs.empty());
+	CHECK(guest.game.next_turns == 0);
+	CHECK(world.out_of_step == 1);
+}
+
+TEST_CASE("invalid buff counts and oversized states never send a partial ready request", "[game][battle]")
+{
+	World world;
+	world.start();
+	auto& host = *world.host;
+	auto& guest = world.client(0);
+	auto& packets = world.star.wires.packets;
+	SECTION("a count larger than the available bytes")
+	{
+		guest.battle.turn_requested();
+		REQUIRE(packets.size() == 1);
+		auto& bytes = packets.front().data;
+		// First character's buff count after the request header, state header, character count and stats.
+		constexpr std::size_t count = 3 + 16 + 1 + net_id_size + 2 * sizeof(double) + 3;
+		REQUIRE(bytes.size() > count + 1);
+		bytes[count] = std::byte{ 0xff };
+		bytes[count + 1] = std::byte{ 0x7f };
+		world.star.deliver();
+		host.battle.turn_requested();
+		world.run();
+		CHECK(host.battle.view().ready.empty());
+		CHECK(host.game.next_turns == 0);
+	}
+	SECTION("a guest state larger than the assembly limit")
+	{
+		guest.game.states[1].buffs.resize(1100, { std::string(1024, 'b'), lune, 1, 1 });
+		guest.battle.turn_requested();
+		CHECK(packets.empty());
+		CHECK(world.out_of_step == 1);
+	}
+	SECTION("the host cannot encode a repair")
+	{
+		host.game.states[1].buffs.push_back({ std::string(1025, 'b'), lune, 1, 1 });
+		world.turn(lune);
+		CHECK(guest.game.repairs.empty());
+		CHECK(guest.game.next_turns == 0);
+		CHECK(world.out_of_step == 1);
+	}
+}
+
 TEST_CASE("a client that never gets ready is given up", "[game][battle]")
 {
 	World world;
